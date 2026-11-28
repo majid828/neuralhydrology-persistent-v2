@@ -97,6 +97,9 @@ FIGURES = [("fig4", "3.1", "12035000"), ("fig5", "3.2", "13331500"), ("fig6", "3
 CDF_FIGURES = {"3.1": "fig9a", "3.2": "fig9b", "3.3": "fig9c"}
 
 # Figure style of the manuscript, taken from the plotting code of its analysis scripts.
+# Every figure starts from matplotlib's built-in default style with its own font, DejaVu Sans (the font of the
+# published figures), so that a matplotlibrc file or style set elsewhere on the machine cannot change the figures.
+BASE_RC = {"font.family": "DejaVu Sans"}
 # Section 3.1 (Results_Section_3.1.py; Fig. 4 and Fig. 9a): matplotlib's default style with these sizes.
 STYLE_31 = {"dpi": 300, "figsize": (18, 6), "cdf_figsize": (10, 7), "title": 20, "label": 18, "tick": 15,
             "legend": 14, "lw_obs": 2.0, "lw_model": 1.5, "alpha_obs": 0.90, "alpha_model": 0.85}
@@ -351,6 +354,11 @@ def _pyplot():
     return plt
 
 
+def _paper_style(plt, rc=None):
+    """matplotlib's built-in default style, DejaVu Sans, then the section's own settings (rc)."""
+    return plt.style.context(["default", {**BASE_RC, **(rc or {})}])
+
+
 def _bold(ax, legend=None):
     """Bold tick labels and legend text, as in the analysis scripts (bold_ticks, bold_legend)."""
     for label in ax.get_xticklabels() + ax.get_yticklabels():
@@ -372,28 +380,30 @@ def plot_hydrograph(section: str, basin: str, df: pd.DataFrame, path: Path):
     if section == "3.1":
         s = STYLE_31
         df = df.reindex(pd.date_range(df.index.min(), df.index.max(), freq="h"))
-        fig, ax = plt.subplots(figsize=s["figsize"])
-        for column, label, linestyle, linewidth, alpha in LINES_31:
-            if column in df:
-                ax.plot(df.index, df[column], label=label, linestyle=linestyle, linewidth=s[linewidth],
-                        alpha=s[alpha])
-        ax.set_title(f"{basin} — ensemble comparison, hourly mean, m³/s", fontsize=s["title"], fontweight="bold")
-        ax.set_xlabel("Date", fontsize=s["label"], fontweight="bold")
-        ax.set_ylabel("Discharge (m³/s)", fontsize=s["label"], fontweight="bold")
-        ax.tick_params(axis="both", labelsize=s["tick"], width=1.5)
-        _bold(ax)
-        ax.grid(True, alpha=0.25)
-        _bold(ax, ax.legend(loc="upper right", fontsize=s["legend"], frameon=True))
-        ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.1f}"))
-        plt.tight_layout()
-        fig.savefig(path, dpi=s["dpi"])
-        plt.close(fig)
+        with _paper_style(plt):
+            fig, ax = plt.subplots(figsize=s["figsize"])
+            for column, label, linestyle, linewidth, alpha in LINES_31:
+                if column in df:
+                    ax.plot(df.index, df[column], label=label, linestyle=linestyle, linewidth=s[linewidth],
+                            alpha=s[alpha])
+            ax.set_title(f"{basin} — ensemble comparison, hourly mean, m³/s", fontsize=s["title"],
+                         fontweight="bold")
+            ax.set_xlabel("Date", fontsize=s["label"], fontweight="bold")
+            ax.set_ylabel("Discharge (m³/s)", fontsize=s["label"], fontweight="bold")
+            ax.tick_params(axis="both", labelsize=s["tick"], width=1.5)
+            _bold(ax)
+            ax.grid(True, alpha=0.25)
+            _bold(ax, ax.legend(loc="upper right", fontsize=s["legend"], frameon=True))
+            ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.1f}"))
+            plt.tight_layout()
+            fig.savefig(path, dpi=s["dpi"])
+            plt.close(fig)
         return
 
     s = STYLE_DAILY
     start, end = pd.Timestamp(sc["start"]), pd.Timestamp(sc["end"])
     df = df.reindex(pd.date_range(start, end, freq="D"))
-    with plt.rc_context(RC_DAILY):
+    with _paper_style(plt, RC_DAILY):
         fig, ax = plt.subplots(figsize=s["figsize"])
         ax.plot(df.index, df["observed"], label="Observed", linewidth=s["linewidth"],
                 color=s["colours"]["observed"], linestyle="-", zorder=5)
@@ -427,32 +437,33 @@ def plot_cdf(section: str, per_basin: pd.DataFrame, path: Path):
 
     if section == "3.1":
         s = STYLE_31
-        fig, ax = plt.subplots(figsize=s["cdf_figsize"])
-        for model, name in CDF_LABELS_31.items():
-            values = nse_values(model)
-            if len(values) == 0:
-                continue
-            median = np.nanmedian(values)
-            ax.plot(values, np.arange(1, len(values) + 1) / len(values), linewidth=2.5,
-                    label=f"{name} median = {median:.2f}")
-            ax.axvline(median, linestyle="--", linewidth=1.5)
-        ax.axhline(0.5, color="black", linestyle="--", linewidth=1.8, label="CDF = 0.5")
-        ax.axvline(0.0, color="black", linestyle=":", linewidth=1.8, label="NSE = 0")
-        ax.axvline(0.5, color="black", linestyle=":", linewidth=1.8, label="NSE = 0.5")
-        ax.set_title("NSE CDF — Test Basins", fontsize=s["title"], fontweight="bold")
-        ax.set_xlabel("NSE", fontsize=s["label"], fontweight="bold")
-        ax.set_ylabel("CDF", fontsize=s["label"], fontweight="bold")
-        ax.tick_params(axis="both", labelsize=s["tick"], width=1.5)
-        _bold(ax)
-        ax.grid(True, alpha=0.25)
-        _bold(ax, ax.legend(loc="upper left", fontsize=s["legend"], frameon=True))
-        plt.tight_layout()
-        fig.savefig(path, dpi=s["dpi"])
-        plt.close(fig)
+        with _paper_style(plt):
+            fig, ax = plt.subplots(figsize=s["cdf_figsize"])
+            for model, name in CDF_LABELS_31.items():
+                values = nse_values(model)
+                if len(values) == 0:
+                    continue
+                median = np.nanmedian(values)
+                ax.plot(values, np.arange(1, len(values) + 1) / len(values), linewidth=2.5,
+                        label=f"{name} median = {median:.2f}")
+                ax.axvline(median, linestyle="--", linewidth=1.5)
+            ax.axhline(0.5, color="black", linestyle="--", linewidth=1.8, label="CDF = 0.5")
+            ax.axvline(0.0, color="black", linestyle=":", linewidth=1.8, label="NSE = 0")
+            ax.axvline(0.5, color="black", linestyle=":", linewidth=1.8, label="NSE = 0.5")
+            ax.set_title("NSE CDF — Test Basins", fontsize=s["title"], fontweight="bold")
+            ax.set_xlabel("NSE", fontsize=s["label"], fontweight="bold")
+            ax.set_ylabel("CDF", fontsize=s["label"], fontweight="bold")
+            ax.tick_params(axis="both", labelsize=s["tick"], width=1.5)
+            _bold(ax)
+            ax.grid(True, alpha=0.25)
+            _bold(ax, ax.legend(loc="upper left", fontsize=s["legend"], frameon=True))
+            plt.tight_layout()
+            fig.savefig(path, dpi=s["dpi"])
+            plt.close(fig)
         return
 
     s = STYLE_DAILY
-    with plt.rc_context(RC_DAILY):
+    with _paper_style(plt, RC_DAILY):
         fig, ax = plt.subplots(figsize=s["cdf_figsize"])
         ax.axhline(0.5, linestyle="--", linewidth=2.2, color="black", alpha=0.75, label="CDF = 0.5")
         for model, name in CDF_LABELS_DAILY[section].items():
