@@ -16,6 +16,10 @@ scripts/Results_Section_3.1.py, 3.2.py, 3.3.py):
      the time steps where both are available, inside the section's scoring window (SCORING below).
   3. The table value is the median over the section's basins. Hydrographs show the same 5-seed mean.
 
+The figures are drawn with the plotting code of the same analysis scripts (sizes, fonts, colours, line styles, titles
+and legend text), so they look like the published Figs. 4-7 and 9: Fig. 4 and Fig. 9a as in Results_Section_3.1.py,
+Figs. 5-7, 9b and 9c as in Results_Section_3.2.py and 3.3.py.
+
 Usage
   python make_paper_results.py --out-dir ~/paper_reproduction            # same --out-dir as run_paper_experiments.py
   python make_paper_results.py --out-dir ~/paper_reproduction --all-hydrographs   # a hydrograph for every basin
@@ -44,9 +48,11 @@ import run_paper_experiments as rpe  # noqa: E402  (basins, seeds, models and th
 SCORING = {
     # Results_Section_3.1.py: every model scored hourly, in m3/s, against the 15-min USGS discharge averaged to
     # hourly (an hour needs all four 15-min values); 15-min predictions averaged to hourly the same way; from
-    # 1 Nov 2012; sample standard deviations (ddof=1).
+    # 1 Nov 2012; sample standard deviations (ddof=1). The hourly observations of the persistent hourly runs are only
+    # drawn in the hydrographs (Fig. 4, "Observed hourly"), not scored.
     "3.1": {"start": "2012-11-01", "end": "2013-11-30", "frequency": "1h", "units": "m3s",
-            "observations": "persistent_15min", "std_ddof": 1},
+            "observations": "persistent_15min", "std_ddof": 1,
+            "plotted_observations": {"observed_hourly": "persistent_hourly"}},
     # Results_Section_3.2.py: daily, mm/d, from test start + 90 days; observations from the persistent runs.
     "3.2": {"start": "2012-12-30", "end": "2013-10-30", "frequency": None, "units": "native",
             "observations": "persistent", "std_ddof": 0},
@@ -85,16 +91,40 @@ TABLES = {
 METRICS = ["NSE", "KGE", "Pearson-r", "Alpha-NSE", "Beta-NSE", "Beta-KGE"]
 ALIASES = {"KGE r": "Pearson-r", "KGE alpha": "Alpha-NSE", "KGE beta": "Beta-KGE"}  # the KGE components
 
-# Hydrograph figures of the manuscript: (figure, section, basin, title)
-FIGURES = [("fig4", "3.1", "12035000", "USGS 12035000, Satsop River near Satsop, WA"),
-           ("fig5", "3.2", "13331500", "USGS 13331500, Minam River at Minam, OR"),
-           ("fig6", "3.2", "08014500", "USGS 08014500, Ouiska Chitto Creek near Oberlin, LA"),
-           ("fig7", "3.3", "12040500", "USGS 12040500")]
+# Hydrograph figures of the manuscript: (figure, section, basin)
+FIGURES = [("fig4", "3.1", "12035000"), ("fig5", "3.2", "13331500"), ("fig6", "3.2", "08014500"),
+           ("fig7", "3.3", "12040500")]
 CDF_FIGURES = {"3.1": "fig9a", "3.2": "fig9b", "3.3": "fig9c"}
 
-# Okabe-Ito colours (safe for colour-vision deficiency); FSSTS lengths as a light-to-dark blue ramp
-COLOURS = {"persistent": "#D55E00", "persistent_hourly": "#D55E00", "persistent_15min": "#CC79A7",
-           "mts_hourly": "#009E73", "fssts_180": "#6BAED6", "fssts_270": "#2171B5", "fssts_365": "#08306B"}
+# Figure style of the manuscript, taken from the plotting code of its analysis scripts.
+# Every figure starts from matplotlib's built-in default style with its own font, DejaVu Sans (the font of the
+# published figures), so that a matplotlibrc file or style set elsewhere on the machine cannot change the figures.
+BASE_RC = {"font.family": "DejaVu Sans"}
+# Section 3.1 (Results_Section_3.1.py; Fig. 4 and Fig. 9a): matplotlib's default style with these sizes.
+STYLE_31 = {"dpi": 300, "figsize": (18, 6), "cdf_figsize": (10, 7), "title": 20, "label": 18, "tick": 15,
+            "legend": 14, "lw_obs": 2.0, "lw_model": 1.5, "alpha_obs": 0.90, "alpha_model": 0.85}
+# Fig. 4: (column of the plotted data, legend label, line style, line width, alpha), drawn in this order with
+# matplotlib's default colour cycle
+LINES_31 = [("observed", "Observed 15-min (hourly mean)", "-", "lw_obs", "alpha_obs"),
+            ("observed_hourly", "Observed hourly", "--", "lw_obs", "alpha_obs"),
+            ("persistent_hourly", "Persistent hourly", "-", "lw_model", "alpha_model"),
+            ("persistent_15min", "Persistent 15-min (hourly mean)", "-", "lw_model", "alpha_model"),
+            ("mts_hourly", "MTS-LSTM hourly", "-", "lw_model", "alpha_model")]
+CDF_LABELS_31 = {"persistent_hourly": "Persistent hourly ensemble", "persistent_15min": "Persistent 15-min ensemble",
+                 "mts_hourly": "MTS hourly ensemble"}
+# Sections 3.2 and 3.3 (Results_Section_3.2.py and 3.3.py; Figs. 5-7, 9b and 9c)
+RC_DAILY = {"font.size": 18, "axes.titlesize": 22, "axes.labelsize": 22, "axes.labelweight": "bold",
+            "legend.fontsize": 17, "legend.title_fontsize": 17, "xtick.labelsize": 18, "ytick.labelsize": 18,
+            "xtick.direction": "in", "ytick.direction": "in", "axes.linewidth": 1.8, "savefig.dpi": 400}
+STYLE_DAILY = {"dpi": 400, "figsize": (22, 8), "cdf_figsize": (11, 8), "linewidth": 2.8,
+               "colours": {"observed": "#9467bd", "persistent": "#ff7f0e", "fssts_180": "#9ecae1",
+                           "fssts_270": "#4292c6", "fssts_365": "#08519c"}}
+# legend labels as printed in the published figures
+HYDROGRAPH_LABELS_DAILY = {"persistent": "Persistent LSTM", "fssts_180": "FSSTS LSTM (Seq-180 d)",
+                           "fssts_270": "FSSTS LSTM (Seq-270 d)", "fssts_365": "FSSTS LSTM (Seq-365 d)"}
+CDF_LABELS_DAILY = {"3.2": {"persistent": "Persistent LSTM", "fssts_180": "FSSTS LSTM (Seq-180) ",
+                            "fssts_270": "FSSTS LSTM (Seq-270) ", "fssts_365": "FSSTS LSTM (Seq-365) "},
+                    "3.3": {"persistent": "Persistent LSTM", "fssts_365": "FSSTS LSTM (Seq-365 d)"}}
 
 LOG_EPOCH = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+: Epoch (\d+) average loss")
 
@@ -275,6 +305,10 @@ def score_section(section: str, data: dict, data_dir: Path = None):
             frame[model] = ens
             frame[f"{model}_seed_min"] = sims.min(axis=1)
             frame[f"{model}_seed_max"] = sims.max(axis=1)
+        for name, model in sc.get("plotted_observations", {}).items():
+            if model in data:
+                d = data[model]
+                frame[name] = scored(d["series"][basin]["obs"], d["freq"], factor(d, basin), sc)
         plotted[basin] = pd.DataFrame(frame)
     return pd.DataFrame(ens_rows), pd.DataFrame(seed_rows), plotted
 
@@ -313,74 +347,144 @@ def comparison(section: str, per_basin: pd.DataFrame, data: dict) -> pd.DataFram
     return pd.DataFrame(rows)
 
 
-def _style():
+def _pyplot():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    plt.rcParams.update({"font.size": 9, "axes.labelsize": 9, "axes.titlesize": 9, "legend.fontsize": 8,
-                         "xtick.labelsize": 8, "ytick.labelsize": 8, "axes.spines.top": False,
-                         "axes.spines.right": False, "xtick.direction": "out", "ytick.direction": "out",
-                         "legend.frameon": False, "savefig.dpi": 400, "savefig.bbox": "tight",
-                         "pdf.fonttype": 42, "svg.fonttype": "none"})
     return plt
 
 
-def plot_hydrograph(section: str, basin: str, df: pd.DataFrame, title: str, path: Path):
-    import matplotlib.dates as mdates
-    plt = _style()
+def _paper_style(plt, rc=None):
+    """matplotlib's built-in default style, DejaVu Sans, then the section's own settings (rc)."""
+    return plt.style.context(["default", {**BASE_RC, **(rc or {})}])
+
+
+def _bold(ax, legend=None):
+    """Bold tick labels and legend text, as in the analysis scripts (bold_ticks, bold_legend)."""
+    for label in ax.get_xticklabels() + ax.get_yticklabels():
+        label.set_fontweight("bold")
+    if legend is not None:
+        for text in legend.get_texts():
+            text.set_fontweight("bold")
+
+
+def plot_hydrograph(section: str, basin: str, df: pd.DataFrame, path: Path):
+    """Hydrograph of one basin (observations and 5-seed means), drawn as the published Fig. 4 (Section 3.1,
+    Results_Section_3.1.py: save_hourly_plot) or Figs. 5-7 (Sections 3.2 and 3.3, Results_Section_3.2/3.3.py:
+    save_basin_outputs). Gaps in the data stay gaps in the lines."""
+    from matplotlib.ticker import StrMethodFormatter
+    plt = _pyplot()
     sc = SCORING[section]
-    fig, ax = plt.subplots(figsize=(7.2, 2.8))
-    models = rpe.SECTIONS[section]["models"]
-    for model in models:
-        ax.plot(df.index, df[model], color=COLOURS.get(model), linewidth=0.9, zorder=2,
-                label=rpe.MODELS[(section, model)]["label"])
-    ax.plot(df.index, df["observed"], color="black", linewidth=0.8, zorder=3, label="Observed")
-    unit = "Discharge (m³ s⁻¹)" if sc["units"] == "m3s" else "Discharge (mm d⁻¹)"
-    ax.set_ylabel(unit + (", hourly mean" if sc.get("frequency") == "1h" else ""))
-    ax.set_ylim(0, np.nanmax(df[["observed"] + models].to_numpy()) * 1.05)
-    ax.margins(x=0.01)
-    locator = mdates.AutoDateLocator(minticks=5, maxticks=10)
-    ax.xaxis.set_major_locator(locator)
-    ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
-    ax.set_title(title, loc="left")
-    handles, labels = ax.get_legend_handles_labels()
-    order = [labels.index("Observed")] + [i for i, lab in enumerate(labels) if lab != "Observed"]
-    ax.legend([handles[i] for i in order], [labels[i] for i in order], loc="lower left", bbox_to_anchor=(0, 1.08),
-              ncol=len(labels), handlelength=1.6, columnspacing=1.2, borderaxespad=0.2)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path)
-    plt.close(fig)
+
+    if section == "3.1":
+        s = STYLE_31
+        df = df.reindex(pd.date_range(df.index.min(), df.index.max(), freq="h"))
+        with _paper_style(plt):
+            fig, ax = plt.subplots(figsize=s["figsize"])
+            for column, label, linestyle, linewidth, alpha in LINES_31:
+                if column in df:
+                    ax.plot(df.index, df[column], label=label, linestyle=linestyle, linewidth=s[linewidth],
+                            alpha=s[alpha])
+            ax.set_title(f"{basin} — ensemble comparison, hourly mean, m³/s", fontsize=s["title"],
+                         fontweight="bold")
+            ax.set_xlabel("Date", fontsize=s["label"], fontweight="bold")
+            ax.set_ylabel("Discharge (m³/s)", fontsize=s["label"], fontweight="bold")
+            ax.tick_params(axis="both", labelsize=s["tick"], width=1.5)
+            _bold(ax)
+            ax.grid(True, alpha=0.25)
+            _bold(ax, ax.legend(loc="upper right", fontsize=s["legend"], frameon=True))
+            ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.1f}"))
+            plt.tight_layout()
+            fig.savefig(path, dpi=s["dpi"])
+            plt.close(fig)
+        return
+
+    s = STYLE_DAILY
+    start, end = pd.Timestamp(sc["start"]), pd.Timestamp(sc["end"])
+    df = df.reindex(pd.date_range(start, end, freq="D"))
+    with _paper_style(plt, RC_DAILY):
+        fig, ax = plt.subplots(figsize=s["figsize"])
+        ax.plot(df.index, df["observed"], label="Observed", linewidth=s["linewidth"],
+                color=s["colours"]["observed"], linestyle="-", zorder=5)
+        for model in rpe.SECTIONS[section]["models"]:
+            if model in df:
+                ax.plot(df.index, df[model], label=HYDROGRAPH_LABELS_DAILY[model], linewidth=s["linewidth"],
+                        color=s["colours"][model], linestyle="-." if model == "persistent" else "--")
+        # the Section 3.2 figures have an empty second title line (Results_Section_3.2.py), the Section 3.3 one not
+        ax.set_title(f"Basin {basin} — Daily Ensemble Comparison" + ("\n " if section == "3.2" else ""),
+                     fontweight="bold")
+        ax.set_xlabel("Date", fontweight="bold")
+        ax.set_ylabel("Discharge (mm/day)", fontweight="bold")
+        ax.grid(True, alpha=0.30)
+        ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.2f}"))
+        ax.set_xlim(start, end)
+        _bold(ax)
+        _bold(ax, ax.legend(loc="upper right", frameon=True, fontsize=17, borderpad=0.8, labelspacing=0.5))
+        plt.tight_layout()
+        fig.savefig(path, dpi=s["dpi"], bbox_inches="tight")
+        plt.close(fig)
 
 
-def plot_cdf(section: str, per_basin: pd.DataFrame, path: Path, lower: float = -1.0):
-    """NSE CDF over the section's basins (Fig. 9). Basins with NSE below `lower` are drawn at the left edge."""
-    plt = _style()
-    fig, ax = plt.subplots(figsize=(4.5, 3.4))
-    all_nse = per_basin["NSE"].dropna()
-    left = max(lower, np.floor(all_nse.min() * 10) / 10 - 0.05) if len(all_nse) else lower
-    n_below = 0
-    for model in rpe.SECTIONS[section]["models"]:
-        values = np.sort(per_basin.loc[per_basin["model"] == model, "NSE"].dropna().to_numpy())
-        if not len(values):
-            continue
-        n_below += int((values < left).sum())
-        cdf = np.arange(1, len(values) + 1) / len(values)
-        colour = COLOURS.get(model)
-        ax.step(np.r_[left, np.maximum(values, left)], np.r_[0, cdf], where="post", color=colour, linewidth=1.4,
-                label=f"{rpe.MODELS[(section, model)]['label']} (median {np.median(values):.2f})")
-        ax.axvline(np.median(values), color=colour, linestyle="--", linewidth=0.8)
-    ax.axhline(0.5, color="0.4", linestyle=":", linewidth=0.8)
-    n_seeds = int(per_basin["n_seeds"].max())
-    ax.set_xlabel(f"NSE ({n_seeds}-seed ensemble)" + (f"; {n_below} value(s) < {left:.1f} drawn at the left edge"
-                                                      if n_below else ""))
-    ax.set_ylabel("Fraction of basins")
-    ax.set_xlim(left=left)
-    ax.set_ylim(0, 1.02)
-    ax.set_title(f"{rpe.SECTIONS[section]['title']} ({len(rpe.SECTIONS[section]['basins'])} basins)", loc="left")
-    ax.legend(loc="upper left")
+def plot_cdf(section: str, per_basin: pd.DataFrame, path: Path):
+    """NSE CDF over the section's basins (per-basin NSE of the 5-seed mean), drawn as the published Fig. 9a
+    (Results_Section_3.1.py: save_nse_cdf_plot) or Figs. 9b and 9c (Results_Section_3.2/3.3.py: save_cdf_nse_plot)."""
+    plt = _pyplot()
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path)
-    plt.close(fig)
+
+    def nse_values(model):
+        return np.sort(per_basin.loc[per_basin["model"] == model, "NSE"].dropna().to_numpy())
+
+    if section == "3.1":
+        s = STYLE_31
+        with _paper_style(plt):
+            fig, ax = plt.subplots(figsize=s["cdf_figsize"])
+            for model, name in CDF_LABELS_31.items():
+                values = nse_values(model)
+                if len(values) == 0:
+                    continue
+                median = np.nanmedian(values)
+                ax.plot(values, np.arange(1, len(values) + 1) / len(values), linewidth=2.5,
+                        label=f"{name} median = {median:.2f}")
+                ax.axvline(median, linestyle="--", linewidth=1.5)
+            ax.axhline(0.5, color="black", linestyle="--", linewidth=1.8, label="CDF = 0.5")
+            ax.axvline(0.0, color="black", linestyle=":", linewidth=1.8, label="NSE = 0")
+            ax.axvline(0.5, color="black", linestyle=":", linewidth=1.8, label="NSE = 0.5")
+            ax.set_title("NSE CDF — Test Basins", fontsize=s["title"], fontweight="bold")
+            ax.set_xlabel("NSE", fontsize=s["label"], fontweight="bold")
+            ax.set_ylabel("CDF", fontsize=s["label"], fontweight="bold")
+            ax.tick_params(axis="both", labelsize=s["tick"], width=1.5)
+            _bold(ax)
+            ax.grid(True, alpha=0.25)
+            _bold(ax, ax.legend(loc="upper left", fontsize=s["legend"], frameon=True))
+            plt.tight_layout()
+            fig.savefig(path, dpi=s["dpi"])
+            plt.close(fig)
+        return
+
+    s = STYLE_DAILY
+    with _paper_style(plt, RC_DAILY):
+        fig, ax = plt.subplots(figsize=s["cdf_figsize"])
+        ax.axhline(0.5, linestyle="--", linewidth=2.2, color="black", alpha=0.75, label="CDF = 0.5")
+        for model, name in CDF_LABELS_DAILY[section].items():
+            values = nse_values(model)
+            if len(values) == 0:
+                continue
+            median = np.median(values)
+            ax.plot(values, np.arange(1, len(values) + 1) / len(values), linewidth=3.0,
+                    label=f"{name} median = {median:.2f}")
+            ax.axvline(median, linestyle="--", linewidth=2.0, alpha=0.85)
+        ax.axvline(0.0, linestyle=":", linewidth=2.2, color="black", alpha=0.85, label="NSE = 0")
+        ax.axvline(0.5, linestyle=":", linewidth=2.2, color="black", alpha=0.85, label="NSE = 0.5")
+        ax.set_xlabel("NSE", fontweight="bold")
+        ax.set_ylabel("CDF", fontweight="bold")
+        ax.set_title("NSE CDF — Test Basins", fontweight="bold")
+        ax.grid(True, alpha=0.30)
+        _bold(ax)
+        _bold(ax, ax.legend(frameon=True, loc="upper left", fontsize=15, borderpad=0.8, labelspacing=0.5))
+        plt.tight_layout()
+        fig.savefig(path, dpi=s["dpi"], bbox_inches="tight")
+        plt.close(fig)
 
 
 def fmt(x):
@@ -442,11 +546,11 @@ def main(argv=None):
         for basin, df in plotted.items():
             df.to_csv(hydro_dir / f"{basin}.csv", index_label="datetime", float_format="%.6g")
 
-        figures = [(f, b, t) for f, s, b, t in FIGURES if s == section]
+        figures = [(f, b) for f, s, b in FIGURES if s == section]
         if args.all_hydrographs:
-            figures += [(f"hydrograph_{b}", b, f"USGS {b}") for b in rpe.SECTIONS[section]["basins"]]
-        for fig, basin, title in figures:
-            plot_hydrograph(section, basin, plotted[basin], title, sec_dir / "figures" / f"{fig}_{basin}.png")
+            figures += [("hydrograph", b) for b in rpe.SECTIONS[section]["basins"]]
+        for fig, basin in figures:
+            plot_hydrograph(section, basin, plotted[basin], sec_dir / "figures" / f"{fig}_{basin}.png")
         plot_cdf(section, per_basin, sec_dir / "figures" / f"{CDF_FIGURES[section]}_nse_cdf.png")
 
         sc = SCORING[section]
